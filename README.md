@@ -1,108 +1,100 @@
 <div align="center">
 
-# Hstack · Stock Hunter（股票猎手）
+# Hstack · 美股投资 Agent 技能套件
 
-**面向美股标普 500 的「好公司被错杀」波段筛选工具 · 零依赖独立 Agent Skill**
+**从「错杀选股 → 期权精算 → 事件防撞车 → 交易复盘」的全闭环 AI 投资工具箱 · 零依赖独立 Agent Skills**
 
+[![Version](https://img.shields.io/badge/Release-v2.0%20Active%20Development-2563EB?style=flat-square)](#最新更新动态changelog)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Stdlib%20Only)-2EA44F?style=flat-square)](#四3-步极速上手)
-[![Tests](https://img.shields.io/badge/Tests-247%20Offline%20Passing-2EA44F?style=flat-square)](#七质量保障与安全红线)
-[![Market](https://img.shields.io/badge/Market-S%26P%20500%20Post--Close-0A66C2?style=flat-square)](#一它解决什么问题)
-[![Agent Skill](https://img.shields.io/badge/Format-SKILL.md%20Standard-7C3AED?style=flat-square)](skills/stock-hunter/SKILL.md)
+[![Tests](https://img.shields.io/badge/Tests-289%20Offline%20Passing-2EA44F?style=flat-square)](#七质量保障与安全红线)
+[![Agent Skills](https://img.shields.io/badge/Format-4%20SKILL.md%20Modules-7C3AED?style=flat-square)](#二四大核心技能一览)
 [![License](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](LICENSE)
 
-*每天美股收盘后，从标普 500 筛出「基本面未坏却遭错杀」的波段候选，补齐情绪面与财报数字，交由任意 AI 助手排雷留底并追踪战绩。*
+*让 AI 助手做「决策管家」，把高频、高精度、绝不能心算漂移的数据与账本交给确定性工具——开箱即用，零第三方依赖，全程只读不下单。*
 
-[核心能力](#二核心特性) · [效果预览](#三实际用起来长什么样) · [3 步上手](#四3-步极速上手) · [命令速查](#五全部-9-项功能速查) · [接入定时播报](skills/stock-hunter/examples/daily-scan-cron.md) · [Agent 说明书](skills/stock-hunter/SKILL.md)
+[最新更新](#最新更新动态changelog) · [为什么做 Hstack](#一为什么需要-hstack) · [四大核心技能](#二四大核心技能一览) · [协作工作流](#三四大技能如何联动) · [3 步极速上手](#四3-步极速上手) · [命令速查](#五核心命令速查) · [质量与红线](#七质量保障与安全红线)
 
 </div>
 
 > [!IMPORTANT]
-> **非实时工具 · 非投资建议**  
-> 本工具仅在美股收盘后基于日线数据运行，不做盘中实时盯盘，也不提供任何买卖建议或自动下单功能。所有筛选与排雷结果仅作为研究依据，买不买、买多少始终由人自行决定。
+> **持续迭代中 · 纯研究与复盘工具 · 非投资建议**  
+> 本项目正在持续更新演进。全部 4 个技能均**不提供买卖指令、不连接实盘交易接口、不代客下单**。所有数据核对、情景测算、事件预警与复盘统计仅作投资研究与纪律管理参考，买不买、买多少始终由人自行决定。
 
 ---
 
-## 一、它解决什么问题？
+## 最新更新动态（Changelog）
 
-标普 500 汇聚了美股 500 家核心上市公司。当市场情绪恐慌或短期事件爆发时，不少基本面稳健的公司会被一起猛砸下来——这就是波段投资者常找的**「错杀机会」**。但现实中有三个绕不开的痛点：
+> 项目已从最初的单一选股技能升级为 **覆盖「选股 → 期权精算 → 事件防撞车 → 交易复盘」的完整 4 技能套件**，持续更新中。
 
-1. **人眼盯不过来**：每天收盘逐只翻看 500 只股票的涨跌幅、量能、行业强弱和最新财报几乎不可能。
-2. **直接问聊天 AI 容易失真**：纯大模型容易记错股价、前后筛选口径漂移、没有留底记录，更没法验证这套标准到底有没有用。
-3. **工具与判断割裂**：传统量化脚本能算出下跌形态，却读不懂财报电话会、业绩展望下调或监管传票，容易把「真暴雷」当成「捡便宜」。
+- **2026-12-08 · `v2.0` 架构大升级（新增 3 大核心技能，离线测试扩充至 289 项）**
+  - ✨ **新增 [`option-analyzer`](skills/option-analyzer/SKILL.md)（期权实数拉取与三维情景计算器）**：接入免费 Nasdaq 期权链与官方希腊字母接口，本地 Black-Scholes 毫秒级精确反推真实隐含波动率（IV），自动校正盘前/盘后/延迟期权链的时间错配重定价，一键输出保本线、止盈反解表、时间衰减（Theta）矩阵与重大事件 IV 压降压力测试表。
+  - ✨ **新增 [`event-calendar`](skills/event-calendar/SKILL.md)（美股持仓与宏观事件日历防撞车工具）**：免费四源聚合美联储官网 FOMC（含点阵图 SEP）、Nasdaq 宏观日历（内置日期偏移与夏令时双自动校准，支持多线程并发提速）、Finnhub 个股财报与 Massive 除息日，自动换算美东/北京双时区并拉响密集二元事件撞车警报。
+  - ✨ **新增 [`trade-journal`](skills/trade-journal/SKILL.md)（个人自由交易复盘账本）**：支持正股与期权开仓、分批加减仓、清仓复盘与软作废，开仓即锁死买入逻辑/认错线/保本与目标价（防事后“马后炮”），按比例摊销开仓手续费、严格分币种（USD/HKD/CNY）不混加、隔离历史补录单，一键输出「守纪律操作 vs 破戒操作」胜率与盈亏照妖镜。
+  - 🛡️ **安全与隔离加固**：所有技能保持纯 Python 3.9+ 标准库零外部依赖；状态数据与个人账本完全隔离在外部独立目录，内置目录写入护栏与文件锁防损坏。
+- **2026-12-08 · `v1.1` `stock-hunter` 23/5 跨日修复**
+  - 🔧 修复美股开启 23/5 延长交易后，备用数据源 Massive 接口将盘后收盘时间戳归属至 UTC 次日导致的日期错位问题，并新增大面积错日熔断与单只行情日期递增校验。
+- **2026-12-07 · `v1.0` 首个开源版本发布**
+  - 🎉 发布独立 Agent Skill [`stock-hunter`](skills/stock-hunter/SKILL.md)（标普 500 盘后错杀波段筛选、四维客观情绪面、三档排雷留底、全周期与按到期结算月战绩对账）。
 
-**Stock Hunter 的解法是清晰的「人机分工」架构**：把确定性的计算、留底与战绩对账交给零依赖脚本工具，把读新闻排雷与大白话汇报交给任意支持命令行的 AI 助手（内置标准 [`SKILL.md`](skills/stock-hunter/SKILL.md) 说明书，拿来即用）。
+---
+
+## 一、为什么需要 Hstack？
+
+把投资分析直接交给通用聊天 AI 时，常会遇到四个绕不开的硬伤：
+
+1. **心算容易漂移**：大模型擅长读新闻和理逻辑，但自己算涨跌幅、期权保本线、隐含波动率（IV）和事件压降很容易凭感觉拍脑袋，误差动辄 10% 以上。
+2. **遗漏致命二元事件**：买期权或加仓前靠手工搜日历，经常漏掉几天后的美联储利率决议、CPI、财报或除息日，一脚踩进波动率剧震陷阱。
+3. **选股没有统一标尺**：每天盯不过来 500 只标普成分股，问 AI 每次筛选口径都会漂移，也没有历史留底去检验方法到底赚不赚钱。
+4. **事后“马后炮”难成长**：交易赚了靠运气还是靠纪律？亏钱是因为看错公司还是破了认错线硬扛？没有锁死开仓计划的账本，很难真正复盘迭代。
+
+**Hstack 的设计哲学是「管家大脑 + 专业仪器」**：AI 助手负责读新闻、串逻辑、陪你讨论；Hstack 的 4 个零依赖标准化工具（均配备 [`SKILL.md`](skills/stock-hunter/SKILL.md) 规范说明书）负责全部确定性的筛选、精算、防撞车预警与账本留痕。
+
+---
+
+## 二、四大核心技能一览
+
+每个技能均可**单独拿走使用**，也可**组合联动**接入任意支持命令行的 AI 助手：
+
+| 技能目录 | 中文名称 | 核心定位与解决的问题 | 依赖与密钥 | 离线单测 |
+|---|---|---|---|---|
+| [`skills/stock-hunter/`](skills/stock-hunter/SKILL.md) | **股票猎手** | 美股标普 500 盘后「好公司被错杀」波段筛选、四维情绪与财报体检、三档新闻排雷留底与到期战绩对账 | 纯标准库；Yahoo 免费免钥匙，Finnhub / Massive 选配 | **247 项** |
+| [`skills/option-analyzer/`](skills/option-analyzer/SKILL.md) | **期权精算师** | 实查期权真实买卖盘口与官方 Greeks，精确反推真实 IV、盘前重定价、保本线、止盈所需正股价与事件后 IV 压降矩阵 | 纯标准库；Nasdaq 免费免钥匙，零付费 | **18 项** |
+| [`skills/event-calendar/`](skills/event-calendar/SKILL.md) | **事件防撞车** | 聚合美联储 FOMC（含点阵图）、CPI/非农/PCE/PPI/GDP/零售、持仓财报与除息日（美东/北京双时区），自动标红撞车窗口 | 纯标准库；FOMC / Nasdaq 免钥匙，Finnhub / Massive 选配 | **13 项** |
+| [`skills/trade-journal/`](skills/trade-journal/SKILL.md) | **交易复盘账本** | 正股/期权全生命周期记账，开仓锁死逻辑/认错线/止盈锚点，分币种不混加、隔离补录，对比「守纪律 vs 破戒」盈亏 | 纯标准库；纯本地离线零密钥 | **11 项** |
+
+---
+
+## 三、四大技能如何联动？
 
 ```mermaid
 flowchart LR
-    A["美股收盘后触发<br/>定时任务 / 随时提问"] --> B["Stock Hunter 工具层<br/>Python 零依赖 · 规则单一来源"]
-    B --> C["拉取与筛选<br/>S&P 500 日线 · 主备源自动切换<br/>两档分流 · 四维情绪 · 财报数字"]
-    C --> D["AI 助手排雷层<br/>遵循 SKILL.md 说明书"]
-    D --> E["联网查新闻与业绩展望<br/>判定四类下跌原因<br/>保留 / 暂缓 / 排除"]
-    E -->|verdict 写回留底| F["本地独立状态目录<br/>候选台账 · 排雷记录 · 战绩对账"]
-    E --> G["按两档格式大白话汇报<br/>最终决策始终由人定夺"]
-    F -->|到期结算月复盘| G
+    A["1. 盘后找机会<br/>stock-hunter"] -->|"筛出标普 500 错杀重点档<br/>AI 联网排雷写回留底"| B["2. 买前排雷与精算"]
+    B --> C["event-calendar<br/>排查未来两周与合约存续期<br/>FOMC / CPI / 财报 / 除息撞车"]
+    B --> D["option-analyzer<br/>实查期权盘口与 Greeks<br/>反推真实 IV 与压降情景矩阵"]
+    C --> E["3. 自主决策与记录<br/>由人决定买不买、买多少"]
+    D --> E
+    E -->|"成交后入账并锁死原定计划"| F["4. 纪律复盘<br/>trade-journal<br/>分币种统计 · 守纪律 vs 破戒照妖镜"]
+    F -.->|"沉淀真实教训，持续优化决策"| A
 ```
 
-| 角色 | 负责什么 | 核心价值 |
-|---|---|---|
-| **工具（确定性计算层）** | 更新名单与复权日线、按唯一规则筛选分档、计算情绪面、拉取财报与分析师数据、台账留底与战绩对账 | **算得准、记得住、每次一致** |
-| **AI 助手（语义理解层）** | 读取工具结构化结果、联网核查暴跌原因、判定三档排雷结论并写回留底、用通俗语言汇报 | **读得懂新闻、分得清真雷与错杀** |
-| **你（最终决策者）** | 阅读聚焦后的重点清单、随时追问单只体检与真实战绩、自主决定交易 | **把精力只花在少数真正值得研究的标的** |
+### 各技能亮点速览
 
----
-
-## 二、核心特性
-
-- **两档聚焦推送，拒绝信息刷屏**  
-  自动区分**重点档**（逐只深度排雷、按优先级排序）与**参考档**（每只一行简报带过，有兴趣再追问）。遇到全市场普跌日自动开启限额聚焦并在开头标明「今天普跌」，遇到休市或无候选保持静默。
-- **四维客观情绪面 + 财报数字，绝不编数**  
-  每只候选自动附带趋势背景（突然跌 / 长期走弱）与 4 项情绪指标：① 大盘表现与恐慌指数（VIX）分档；② 标普 11 大行业基金同期涨跌；③ 相对行业与大盘的跌幅初判（被拖累 / 混合 / 自己跌）；④ 分析师看多家数月度变化。同时接入最近季报每股利润实际与预期、近期财报日历与下次预告；任何字段查不到一律如实标注「查不到」或「未配置」。
-- **三档排雷写回与交易日强校验**  
-  AI 助手联网排雷后将下跌类型（被大盘或行业拖累 / 财报后被砸 / 公司自身其他消息 / 原因不明）与三档结论（**保留** / **暂缓** / **排除**，暂缓必须写明在等什么事和大约哪天）写回台账，支持改判覆盖并保留修订轨迹。写入时自动校验是否为美股真实已收盘交易日，杜绝跨时区误填日期污染战绩；若助手无法联网，严禁猜测，只允许汇报「形态命中」。
-- **单只股票随时体检**  
-  输入任意美股代码，逐条列出各项指标当前值、规则门槛以及「离触发还差多少」。标普 500 以外的股票同样支持按需拉取体检，并醒目标注「不在猎手范围，仅供参考」（不计入战绩）。
-- **全周期战绩对账 + 按到期结算月复盘**  
-  所有形态命中的候选自动进入台账，按次日开盘价买入、追踪多个持有周期并与同期标普 500 对比，同一股票在去重窗口内只算第一次。支持按**发现月份**与按**主周期到期结算月份**两种维度汇总（每月初自动汇报上月刚满主周期结算的一批并注明实际发现日期范围），分「保留 / 暂缓 / 排除」三组对比大盘，用真实数据检验排雷到底有没有用。
-- **零外部依赖、高可用数据源与规则单一来源**  
-  纯 Python 3.9+ 标准库即可运行，开箱即用。股价主源为 Yahoo Finance，遇限流时可自动无缝切换至备用源 Massive；内置疑似未调整拆股「待核实」预警与漏跑交易日自动补扫。所有数值门槛集中保存在唯一的 [`rules.json`](skills/stock-hunter/rules.json) 中，文档不硬编码阈值数字，运行一条命令即可查看完整中文规则讲解。
-
----
-
-## 三、实际用起来长什么样？
-
-### 1. 每日收盘后的两档播报（示意格式）
-
-> 以下内容仅用于展示排版与信息密度，**股票代码与数字均为演示样例**，不代表真实行情或推荐：
->
-> **猎手 12/09｜数据：12/08 收盘｜重点档 2 只，参考档 3 只**  
-> 大盘：标普 -1.2%，恐慌指数 22.4（紧张）
->
-> **重点档（逐只排雷）**
-> 1. **DEMO1｜v2 型｜突然跌**  
->    收盘 412.00 美元｜近期回撤显著，同期软件行业小幅走弱 → 数字初判「自己跌」  
->    财报：每股利润 5.10 美元（预期 4.98 美元，超出预期）；营收：查不到  
->    分析师：看多家数较上月减少 2 家  
->    排雷：财报本身稳健，仅因下季指引偏保守被杀估值，主业未见恶化 → **保留**（财报后被砸；*提醒：这类下跌之后一个月常容易继续走弱*）
-> 2. **DEMO2｜急跌型 + v2 型｜长期走弱**  
->    收盘 97.50 美元｜大跌且明显弱于板块 → 数字初判「混合」  
->    排雷：资本开支争议待财报数据落地验证 → **暂缓**（在等：下季财报与指引验证；大约：12 月中旬）
->
-> **参考档（一行带过，想细看随时问）**
-> - `DEMO3`｜急跌型｜单日显著回落｜自己跌｜未细查
-> - `DEMO4`｜急跌型｜单日回落｜混合｜未细查
-> - `DEMO5`｜急跌型｜单日回落｜被拖累｜未细查
->
-> *仅为筛选结果，不构成买卖建议。*
-
-### 2. 平时随时向 AI 助手提问
-
-| 你随口问 | 工具执行的动作 | 你会看到的回复要点 |
-|---|---|---|
-| **「最近有什么猎物？」** | `recent` | 标明最新收盘日（盘中自动说明为上一收盘日结论），按日期倒序列出最近候选、分档与排雷结论（没排的标「未排雷」，暂缓带所等事项和日期） |
-| **「AAPL 现在算猎物吗？顺便看看 TSM」** | `check AAPL` / `check TSM` | 先说算不算，再逐条用大白话讲清各项规则还差多少；TSM 醒目标注「不在猎手范围，仅供参考」 |
-| **「猎手战绩怎么样？」** | `track` | 汇报主考核周期的已到期只数、上涨比例、平均/中位/最差表现与同期标普对比，并分保留 / 暂缓 / 排除三组展示；未到期的标「未到期」绝不提前算 |
-| **「直接告诉我能不能买？」** | 遵循红线 | 明确拒绝给买卖建议，仅汇总客观筛选与排雷事实，最终决策交还给你 |
+- **1. 股票猎手（`stock-hunter`）**
+  - 两档聚焦推送（重点档逐只细查、参考档一行带过），普跌日自动限额提醒，休市静默；
+  - 自动附带趋势背景（突然跌 / 长期走弱）、4 维情绪面（大盘与 VIX、11 大行业板块对比、相对跌幅初判、分析师看多家数月度变化）与季报实际/预期；
+  - 规则全部集中于唯一文件 [`rules.json`](skills/stock-hunter/rules.json)（文档不硬编码阈值，运行 `hunter.py rules` 随时查看完整中文规则），支持按发现月与到期结算月复盘战绩，并内置通用定时播报模板 [`examples/daily-scan-cron.md`](skills/stock-hunter/examples/daily-scan-cron.md)。
+- **2. 期权实数与情景计算器（`option-analyzer`）**
+  - **时间错配自动校正**：盘前/盘后或免费期权链有延迟时，严格用「期权链锚定正股价 + 双边有效中价」反推真实基线 IV，再代入当前实时正股价重定价，绝不拿盘前价硬套昨日收盘权利金；
+  - 自动识别单边缺价（`ONE_SIDED_QUOTE`）、买卖倒挂（`CROSSED_QUOTE`）、宽价差磨损（`WIDE_SPREAD`）与临近到期时间损耗风险；
+  - 同时输出 **正股 × 持有天数** 与 **正股 × IV 压降（事件落地压力测试）** 两张精确矩阵，清晰暴露“正股小涨但事件后 IV 回落反亏钱”的隐性风险，支持纯离线沙盘推演。
+- **3. 持仓与宏观事件日历防撞车（`event-calendar`）**
+  - 美联储官网 FOMC 黄金锚点 + 周末空档双自校准，自动修复公开接口日期偏移与夏令时 1 小时偏差，多线程并发提速 4 倍以上；
+  - 专设 `check-window <TICKER> --expiry YYYY-MM-DD` 期权存续期全排雷命令，三态标记（是 / 否 / 未知）绝不把缺钥匙或截断伪装成“无事件”，对存续期超 30 天未官宣财报主动提醒留意季度财报窗口。
+- **4. 个人自由交易复盘账本（`trade-journal`）**
+  - 开仓强制填写买入核心逻辑与具体认错线（`initial_plan` 写死永不覆盖），期权自动锁死保本价（带 `>=`/`<=` 盈利方向）与目标权利金；
+  - 移动加权成本法支持分批建仓与分批止盈，开仓手续费按每次减仓比例精确摊销，日期严格单调防乱序录单；
+  - 文件锁 + 原子落盘 + 原子滚动备份（`.bak`），隐私文件权限收敛 `0o600`，严格禁止把个人交易数据写进技能产品目录内部。
 
 ---
 
@@ -110,68 +102,73 @@ flowchart LR
 
 ### 方式 A：交给任意 AI 助手直接使用（推荐）
 
-只要你的 AI 助手能读文件和执行命令行，直接把本仓库中的 [`skills/stock-hunter/`](skills/stock-hunter/) 文件夹放入助手的技能目录，配置好下方的环境变量，然后对助手说：
+只要你的 AI 助手能读文件和执行命令行，直接将 `skills/` 下你需要的技能文件夹（或全部 4 个）放入助手的技能目录，对助手说：
 
-> 「请先阅读 `skills/stock-hunter/SKILL.md`，帮我跑一次环境自检并初始化数据。」
+> 「请先阅读各技能目录下的 `SKILL.md`，帮我跑一次环境自检。」
 
-助手会自己读懂全部命令、输出格式、排雷标准与红线。如需配置每日盘后自动播报，可直接套用内置通用模板：[`skills/stock-hunter/examples/daily-scan-cron.md`](skills/stock-hunter/examples/daily-scan-cron.md)。
+每个技能的 `SKILL.md` 都写清了触发场景、命令参数、退出码与防错红线，助手读取即可规范调用。
 
-### 方式 B：命令行 3 步手动跑通
+### 方式 B：命令行直接体验（零第三方依赖）
 
-前提：安装 **Python 3.9+**（无需 `pip install` 任何第三方依赖；可选安装 `yfinance` 用于补充更早季度的实际营收）。
+前提：安装 **Python 3.9+**（无需 `pip install` 任何包）。
 
 ```bash
-# 1. 克隆仓库并进入产品目录
+# 1. 克隆仓库
 git clone https://github.com/Rskyss/Hstack.git
-cd Hstack/skills/stock-hunter
+cd Hstack
 
-# 2. 运行环境自检（缺什么会用中文大白话给出修复指引）
-python3 scripts/hunter.py selfcheck
+# 2. 一键跑通 4 个技能的离线自检（免钥匙即可体验核心能力）
+python3 -B skills/stock-hunter/scripts/hunter.py selfcheck
+python3 -B skills/option-analyzer/scripts/option_analyzer.py selfcheck --online
+python3 -B skills/event-calendar/scripts/event_calendar.py selfcheck --online
+python3 -B skills/trade-journal/scripts/trade_journal.py selfcheck
 
-# 3. 首次拉取标普 500 名单与日线行情（约需几分钟到 10 分钟），完成后即可扫描
-python3 scripts/hunter.py update
-python3 scripts/hunter.py scan
+# 3. 试试无需任何 API 钥匙即可运行的核心命令
+python3 -B skills/stock-hunter/scripts/hunter.py rules
+python3 -B skills/option-analyzer/scripts/option_analyzer.py chain AAPL --window 4
+python3 -B skills/event-calendar/scripts/event_calendar.py macro --days 14
 ```
 
-查看当前生效的全部选股规则与详细中文讲解（单一规则来源，随时可查）：
+### 可选环境变量（全套数据源均可免费个人注册）
 
-```bash
-python3 scripts/hunter.py rules
-```
+所有运行状态与个人数据默认隔离在用户主目录下（绝不写入产品目录）；API 钥匙仅从环境变量读取，绝不写入任何文件或日志。
 
-### 免费数据源与环境变量配置
-
-所有运行数据默认存放在 `~/.stock-hunter/`，**绝不写入产品文件夹内部**；API 钥匙仅从运行环境变量读取，**绝不写入任何文件或日志**。
-
-| 环境变量 | 是否必填 | 作用与免费获取方式 |
-|---|---|---|
-| `STOCK_HUNTER_HOME` | 选填 | 自定义状态目录路径（存放名单、行情、扫描结果、排雷台账与战绩快照），默认 `~/.stock-hunter/`，也可通过 `--home <目录>` 临时指定 |
-| `FINNHUB_API_KEY` | 推荐 | 财报每股利润实际/预期、近期财报日历与分析师看多家数变化（[finnhub.io](https://finnhub.io/) 免费注册）。不配也能正常扫描，这两项将如实标「未配置」 |
-| `MASSIVE_API_KEY` | 推荐（备用） | 股价主源 Yahoo Finance 被限流时的自动备用行情源（[massive.com](https://massive.com/) 免费注册），支持按日增量补数与拆股自动整段重拉 |
-
-> [!TIP]
-> 标普 500 成分股名单（含官方 GICS 行业分类）与主行情日线分别来自 Wikipedia 与 Yahoo Finance，均**免注册、免钥匙**；全套数据源均为免费个人额度。
+| 环境变量 | 适用技能 | 是否必填 | 作用说明 |
+|---|---|---|---|
+| `STOCK_HUNTER_HOME` | `stock-hunter` | 选填 | 猎手运行数据、行情与战绩台账目录（默认 `~/.stock-hunter/`） |
+| `TRADE_JOURNAL_HOME` | `trade-journal` | 选填 | 个人自由交易复盘账本目录（默认 `~/.trade-journal/`） |
+| `FINNHUB_API_KEY` | `stock-hunter` / `event-calendar` | 推荐 | 季报每股利润实际/预期、分析师变化与个股财报日历（[finnhub.io](https://finnhub.io/) 免费注册）；不配也能运行，对应项诚实标「未配置」 |
+| `MASSIVE_API_KEY` | `stock-hunter` / `event-calendar` | 推荐 | Yahoo 限流时的备用日线行情源与个股除息日查询（[massive.com](https://massive.com/) 免费注册）；不配亦可降级运行 |
 
 ---
 
-## 五、全部 9 项功能速查
+## 五、核心命令速查
 
-统一命令入口：`python3 scripts/hunter.py [--home <目录>] <子命令> [参数]`  
-除 `rules` 直接输出中文规则讲解外，其余子命令全部输出结构稳定的 JSON，均自带 `data_date`（数据收盘日）、`summary_zh`（可直接转述的大白话中文摘要）与 `disclaimer`（免责声明）。
+全部 4 个工具遵循统一的 CLI 规范与退出码语义（`0` 成功 · `2` 数据源/存储不可用 · `3` 参数或口径错误），并全面支持 `--json` 结构化输出。
 
-| 子命令 | 一句话作用 | 常用参数示例 |
-|---|---|---|
-| `rules` | 用中文讲解当前 `rules.json` 生效的全部规则与阈值 | `rules` |
-| `selfcheck` | 环境自检：检查 Python、目录权限、规则、行情源、两把钥匙、名单与行情新鲜度 | `selfcheck` |
-| `update` | 增量更新标普名单（按月自动刷新）与日线行情，并自动刷新战绩对账快照 | `update [--source auto\|yahoo\|massive] [--universe]` |
-| `scan` | 全市场盘后扫描：两档分流、四维情绪、财报与分析师补全、休市识别与漏跑补扫 | `scan [--date YYYY-MM-DD] [--no-enrich]` |
-| `check` | 单只股票体检：逐条给出当前值、门槛与距离触发差距（纯只读，支持标普外） | `check AAPL [--date YYYY-MM-DD] [--no-enrich] [--no-fetch]` |
-| `verdict` | 写回三档排雷结论（强校验真实交易日、未匹配候选提醒、改判自动留痕） | `verdict ORCL --date 2026-12-08 --type ... --decision keep\|defer\|exclude --reason "..."` |
-| `recent` | 按真实交易日窗口合并查询最近若干交易日的猎手候选与排雷状态 | `recent [--days N]` |
-| `track` | 战绩统计与分组对账，支持全历史、按发现月与按主周期到期结算月汇总 | `track [--month YYYY-MM \| --settled-month YYYY-MM]` |
-| `backtest` | 使用长历史数据回测现行规则，生成含熊市分段与局限声明的中文 Markdown 报告 | `backtest [--years N] [--no-fetch] [--refresh] [--source history\|daily]` |
+### 1. `stock-hunter`（股票猎手）
+- `python3 scripts/hunter.py rules` — 查看 `rules.json` 生效的全部中文选股规则
+- `python3 scripts/hunter.py update` — 增量更新标普 500 名单、日线与战绩快照
+- `python3 scripts/hunter.py scan` — 盘后两档扫描、四维情绪与财报补全
+- `python3 scripts/hunter.py check <TICKER>` — 单只股票体检（支持标普外，标注仅供参考）
+- `python3 scripts/hunter.py verdict <TICKER> --date <YYYY-MM-DD> --type ... --decision keep|defer|exclude --reason "..."` — 写回三档排雷留底
+- `python3 scripts/hunter.py recent [--days N]` / `track [--settled-month YYYY-MM]` / `backtest [--years N]`
 
-**退出码规范**：`0` 成功 · `2` 数据源失败 / 数据缺失 / 快照损坏 · `3` 参数错误 / 非交易日 / 配置无效 · `1` 其他内部错误。
+### 2. `option-analyzer`（期权精算师）
+- `python3 scripts/option_analyzer.py chain <TICKER> [--expiry YYYY-MM-DD] [--window 6]` — 查可用到期区间与平值附近期权盘口
+- `python3 scripts/option_analyzer.py quote <TICKER> --expiry YYYY-MM-DD --strike <K> --type call|put` — 查实数、反推精确 IV、核对官方 Greeks 与盘前重定价
+- `python3 scripts/option_analyzer.py scenario <TICKER> --expiry YYYY-MM-DD --strike <K> --type call|put [--target-gain 0.80] [--budget <USD>]` — 输出保本线、止盈反解与时间/IV 压降双矩阵（支持 `--offline` 离线沙盘）
+
+### 3. `event-calendar`（事件防撞车）
+- `python3 scripts/event_calendar.py upcoming --tickers AAPL,MSFT --days 14` — 未来两周持仓与美国宏观事件防撞车体检
+- `python3 scripts/event_calendar.py check-window <TICKER> --expiry YYYY-MM-DD` — 排查期权存续期内全部财报、除息与 FOMC/宏观地雷
+- `python3 scripts/event_calendar.py macro --days 14 [--include-medium]` — 纯宏观高影响事件周历（免钥匙）
+
+### 4. `trade-journal`（交易复盘账本）
+- `python3 scripts/trade_journal.py open <TICKER> --asset stock|call|put --qty <N> --price <P> --thesis "..." --invalidation "..." [--expiry ... --strike ... --target-gain 0.80] [--backfill]` — 开仓入账并锁死原定计划
+- `python3 scripts/trade_journal.py add|trim <ID> --qty <N> --price <P>` — 分批加仓 / 部分止盈减仓
+- `python3 scripts/trade_journal.py close <ID> --price <P> --reason target_hit|stop_loss|thesis_changed|early_panic|held_past_stop|expired_worthless --followed-plan yes|no --lesson "..."` — 清仓结案并强制复盘
+- `python3 scripts/trade_journal.py list|show|note|void|stats|export` — 持仓查看、追加笔记、软作废误录单、分币种「守纪律 vs 破戒」统计与原子导出
 
 ---
 
@@ -179,44 +176,56 @@ python3 scripts/hunter.py rules
 
 ```text
 Hstack/
-├─ README.md                                  # 项目总览与快速上手指南
+├─ README.md                                  # 套件总览、更新日志与快速上手
 ├─ LICENSE                                    # MIT 开源许可
-└─ skills/
-   └─ stock-hunter/                           # 独立产品目录（可直接复制给任意 AI 助手）
-      ├─ SKILL.md                             # 给 AI 助手阅读的完整操作说明书与红线
-      ├─ rules.json                           # 唯一规则配置文件（全部门槛集中管理）
-      ├─ examples/
-      │  └─ daily-scan-cron.md                # 通用每日盘后定时播报接入模板
+└─ skills/                                    # 4 个独立零依赖 Agent 技能（任选即装即用）
+   ├─ stock-hunter/                           # 1. 标普 500 错杀波段筛选、排雷与战绩（247 项测试）
+   │  ├─ SKILL.md
+   │  ├─ rules.json                           # 唯一规则配置文件
+   │  ├─ examples/daily-scan-cron.md          # 通用定时播报接入模板
+   │  ├─ scripts/
+   │  └─ tests/
+   ├─ option-analyzer/                        # 2. 期权实数拉取、IV 反推与情景矩阵（18 项测试）
+   │  ├─ SKILL.md
+   │  ├─ scripts/
+   │  └─ tests/
+   ├─ event-calendar/                         # 3. 持仓与宏观事件日历防撞车（13 项测试）
+   │  ├─ SKILL.md
+   │  ├─ scripts/
+   │  └─ tests/
+   └─ trade-journal/                          # 4. 个人自由交易复盘账本（11 项测试）
+      ├─ SKILL.md
       ├─ scripts/
-      │  ├─ hunter.py                         # 统一 CLI 入口（默认关闭字节码缓存）
-      │  └─ hunterlib/                        # 引擎、行情拉取、扫描、财报、体检、台账、战绩、回测
-      └─ tests/                               # 247 项纯离线单元测试与集成测试套件
+      └─ tests/
 ```
 
 ---
 
 ## 七、质量保障与安全红线
 
-### 运行离线自测套件
+### 一键运行全套 289 项离线单元测试
 
-全部 247 项测试使用构造数据与模拟网络回应，不联网、不写入缓存目录，数秒完成：
+全部测试均采用离线构造数据与模拟响应，不联网、不产生 `__pycache__` 缓存，数秒跑完：
 
 ```bash
 python3 -B -m unittest discover -s skills/stock-hunter/tests
+python3 -B -m unittest discover -s skills/option-analyzer/tests
+python3 -B -m unittest discover -s skills/event-calendar/tests
+python3 -B -m unittest discover -s skills/trade-journal/tests
 ```
 
-### 设计内建的五条硬红线
+### 全套件内建的五条安全与专业红线
 
-1. **绝不给买卖建议、绝不代客下单**：所有命令输出自带免责声明，AI 助手严格禁说「抄底 / 加仓 / 清仓」。
-2. **只用规则，不改规则**：AI 助手不得通过对话临时修改 `rules.json` 或程序代码；规则调整须走规范的版本变更与测试流程。
-3. **绝不编造数字**：财报、营收、分析师、恐慌指数或未到期战绩只要拿不到，一律如实返回 `null` 并标明「查不到 / 未配置 / 未到期」。
-4. **不会上网就不下排雷结论**：当助手不具备联网搜索能力时，只能汇报「形态命中」与工具原始客观指标，严禁凭记忆猜新闻或写入猜测的 `verdict`。
-5. **隐私与目录纯净**：运行行情、台账与日志全部隔离在状态目录中；API 钥匙只走环境变量、绝不落盘或打印。
+1. **绝不给买卖建议、绝不代客下单**：全套工具纯只读分析与本地复盘，不接入任何券商下单接口。
+2. **数分虚实、绝不编数**：实查市场数据与理论模型推算严格分开标明；查不到、未配置或未到期的字段一律如实返回空值与中文说明。
+3. **规则单一来源、计划写死防改口**：选股门槛集中存放在 `stock-hunter/rules.json`，自由交易开仓逻辑与认错线落盘即锁定，禁止事后修改。
+4. **分币种隔离、补录隔离**：多币种盈亏永不混加；历史补录单默认与实时记录分开统计，不污染真实纪律遵守率。
+5. **隐私与目录纯净**：所有运行行情、台账、账本均强制隔离在外部状态目录；API 钥匙只走运行环境变量、绝不落盘或打印。
 
 ---
 
 ## 八、开源许可与免责声明
 
 - 本项目采用 [MIT License](LICENSE) 开源。
-- 涉及的免费第三方数据接口（Yahoo Finance、Wikipedia、Finnhub、Massive）均须遵守各服务商的使用条款，仅限个人学习与研究用途，使用前请自行注册并配置个人环境变量钥匙。
-- **风险提示**：历史回测存在幸存者偏差且不包含新闻排雷与交易成本，过往表现不代表未来收益。**本工具输出仅为筛选结果，不构成任何投资或买卖建议。**
+- 涉及的免费公开数据源（Yahoo Finance、Wikipedia、Nasdaq、Federal Reserve、Finnhub、Massive）均须遵守各服务商的使用条款，仅限个人学习与研究用途。
+- **风险提示**：历史回测存在幸存者偏差，理论定价模型（Black-Scholes）不代表实际成交价，预定日历不含突发政策与临时公告。**本项目全部工具输出仅为数据整理与情景测算，不构成任何投资或买卖建议。**
