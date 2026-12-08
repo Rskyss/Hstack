@@ -2,10 +2,11 @@
 .env
 .env.*
 
-# 本地运行数据目录（状态、行情、台账、交易复盘账本、报告）
+# 本地运行数据目录（状态、行情、台账、交易复盘账本、推理统计日志）
 .stock-hunter-home/
 .stock-hunter/
 .trade-journal/
+.deep-analyst/
 
 # Python 字节码与测试缓存
 __pycache__/
