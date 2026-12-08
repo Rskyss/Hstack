@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "updated": "2026-12-07",
+  "universe": {
+    "index_name": "标普 500",
+    "source": "维基百科《List of S&P 500 companies》"
+  },
+  "min_history_days": 60,
+  "quality": {
+    "min_close": 10.0,
+    "min_avg_dollar_volume": 20000000.0,
+    "avg_dollar_volume_days": 20
+  },
+  "patterns": {
+    "sharp_drop": {
+      "name_zh": "急跌型",
+      "drop_1d_pct": -5.0,
+      "drop_3d_pct": -8.0,
+      "min_volume_ratio": 1.5,
+      "volume_avg_days": 20
+    },
+    "v2": {
+      "name_zh": "v2 型",
+      "drop_10d_pct": -10.0,
+      "rsi_period": 14,
+      "rsi_min": 25.0,
+      "rsi_max": 40.0
+    }
+  },
+  "trend": {
+    "ma_days": 200,
+    "high_window_days": 252,
+    "labels_zh": {
+      "sudden": "突然跌",
+      "long_term": "长期走弱",
+      "unknown": "历史不足，无法判断"
+    }
+  },
+  "relative": {
+    "dragged_min_share": 0.5,
+    "own_max_share": 0.25,
+    "labels_zh": {
+      "dragged": "被拖累",
+      "mixed": "混合",
+      "own": "自己跌",
+      "unknown": "缺少大盘和行业数据，无法判断"
+    }
+  },
+  "market_selloff": {
+    "benchmark_drop_1d_pct": -2.0,
+    "min_candidates": 15
+  },
+  "triage": {
+    "max_deep_checks": 8,
+    "tiers": {
+      "focus": {
+        "name_zh": "重点档",
+        "pattern_order": [
+          "sharp_drop+v2",
+          "v2"
+        ],
+        "deep_check": true
+      },
+      "reference": {
+        "name_zh": "参考档",
+        "pattern_order": [
+          "sharp_drop"
+        ],
+        "deep_check": false
+      }
+    },
+    "priority": [
+      "own",
+      "mixed",
+      "dragged",
+      "unknown"
+    ],
+    "news_days": 7,
+    "earnings_window_days": 30
+  },
+  "split_suspect": {
+    "tolerance_pct": 3.0,
+    "ratios": [
+      {
+        "label_zh": "2 拆 3",
+        "drop_pct": 33.33
+      },
+      {
+        "label_zh": "1 拆 2",
+        "drop_pct": 50.0
+      },
+      {
+        "label_zh": "1 拆 3",
+        "drop_pct": 66.67
+      },
+      {
+        "label_zh": "1 拆 4",
+        "drop_pct": 75.0
+      },
+      {
+        "label_zh": "1 拆 5",
+        "drop_pct": 80.0
+      },
+      {
+        "label_zh": "1 拆 10",
+        "drop_pct": 90.0
+      }
+    ]
+  },
+  "scan": {
+    "max_catchup_days": 10
+  },
+  "vix": {
+    "symbol": "^VIX",
+    "tense_at_or_above": 20.0,
+    "panic_at_or_above": 30.0,
+    "labels_zh": {
+      "calm": "平静",
+      "tense": "紧张",
+      "panic": "恐慌",
+      "unknown": "查不到"
+    }
+  },
+  "benchmark": {
+    "symbol": "SPY",
+    "name_zh": "标普 500 指数基金"
+  },
+  "sector_etfs": {
+    "Information Technology": {
+      "etf": "XLK",
+      "name_zh": "信息技术"
+    },
+    "Financials": {
+      "etf": "XLF",
+      "name_zh": "金融"
+    },
+    "Health Care": {
+      "etf": "XLV",
+      "name_zh": "医疗保健"
+    },
+    "Consumer Discretionary": {
+      "etf": "XLY",
+      "name_zh": "可选消费"
+    },
+    "Consumer Staples": {
+      "etf": "XLP",
+      "name_zh": "必需消费"
+    },
+    "Energy": {
+      "etf": "XLE",
+      "name_zh": "能源"
+    },
+    "Industrials": {
+      "etf": "XLI",
+      "name_zh": "工业"
+    },
+    "Materials": {
+      "etf": "XLB",
+      "name_zh": "原材料"
+    },
+    "Utilities": {
+      "etf": "XLU",
+      "name_zh": "公用事业"
+    },
+    "Real Estate": {
+      "etf": "XLRE",
+      "name_zh": "房地产"
+    },
+    "Communication Services": {
+      "etf": "XLC",
+      "name_zh": "通信服务"
+    }
+  },
+  "analyst": {
+    "description_zh": "本月和上月比，看多的分析师家数增减（数据来自 Finnhub 免费版，需要环境变量 FINNHUB_API_KEY）"
+  },
+  "earnings": {
+    "description_zh": "最近一次财报的每股利润：实际值、市场预期、超出或不及多少（Finnhub 免费版）；近期财报如在日历窗口内另附发布日期、营收实际与预期及下次财报预告；其余情况装了 yfinance 就补实际营收，查不到一律写\"查不到\""
+  },
+  "enrich": {
+    "finnhub_min_interval_seconds": 1.05,
+    "calendar_lookahead_days": 30
+  },
+  "single_check": {
+    "allow_outside_universe": true,
+    "outside_label_zh": "不在猎手范围，仅供参考",
+    "count_in_track": false
+  },
+  "drop_types": {
+    "dragged_by_market": "被大盘或行业拖累",
+    "after_earnings": "财报后被砸",
+    "company_news": "公司自身其他消息",
+    "unclear": "原因不明"
+  },
+  "verdict_decisions": {
+    "keep": "保留",
+    "defer": "暂缓",
+    "exclude": "排除"
+  },
+  "exclusion_criteria": [
+    "财报暴雷",
+    "业绩展望明显下调",
+    "监管调查或传票",
+    "造假指控",
+    "核心业务重大恶化",
+    "退市风险"
+  ],
+  "track": {
+    "horizons_days": [
+      5,
+      10,
+      20
+    ],
+    "primary_horizon_days": 20,
+    "dedupe_days": 20
+  },
+  "backtest": {
+    "regime_window_days": 252,
+    "regime_correction_pct": 10.0,
+    "regime_bear_pct": 20.0,
+    "dedupe_days": 20,
+    "bear_merge_gap_days": 20
+  },
+  "data": {
+    "daily_range": "2y",
+    "history_range": "10y",
+    "max_failures": 100,
+    "request_interval_seconds": [
+      0.3,
+      0.6
+    ],
+    "yahoo_block_detect_requests": 5,
+    "massive_min_interval_seconds": 12.5,
+    "massive_backfill_trading_days": 300,
+    "yahoo_block_consecutive_failures": 20
+  },
+  "red_lines_zh": [
+    "所有输出自带免责提示，不给买卖建议",
+    "agent 只用规则、不改规则；规则改动统一走项目流程",
+    "查不到就写查不到，绝不编数字"
+  ],
+  "disclaimer_zh": "仅为筛选结果，不构成买卖建议。"
+}
