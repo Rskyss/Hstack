@@ -134,6 +134,10 @@ def _fetch_massive_on_demand(ticker: str, rules: Dict[str, Any], key: str, fetch
             bars = [b for b in bars if data.session_closed(b["date"], now)]
             if not bars:
                 return None, "ticker_not_found", ""
+            if any(a["date"] >= b["date"] for a, b in zip(bars, bars[1:])):
+                return None, "data_anomaly", (
+                    "备用来源 Massive 返回的 {} 行情存在重复或乱序交易日，暂不可用于体检。".format(ticker)
+                )
             if any(not data.WHOLE_SERIES_JUMP_LOW <= b["open"] / a["close"] <= data.WHOLE_SERIES_JUMP_HIGH
                    for a, b in zip(bars, bars[1:])):
                 return None, "data_anomaly", (

@@ -347,6 +347,216 @@ class MassiveCheckpointTest(unittest.TestCase):
             self.assertEqual(r["latest_date"], "2026-12-04")
 
 
+class MassiveTradingDateTest(unittest.TestCase):
+    """Massive 23/5 盘后跨 UTC 午夜时间戳归属美股交易日测试（防止 12-07 被错记成 12-08）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.everyone = SAMPLE_TICKERS + ["SPY"] + [v["etf"] for v in RULES["sector_etfs"].values()]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _seed_until(self, end_day: date):
+        days, d = [], end_day - timedelta(days=110)
+        while d <= end_day:
+            if d.weekday() < 5:
+                days.append(d.isoformat())
+            d += timedelta(days=1)
+        days = days[-70:]
+        data._write_json_atomic(self.home / "universe.json", {
+            "updated": end_day.isoformat(), "source": "test",
+            "members": [{"ticker": t, "name": t, "sector": "Industrials"} for t in SAMPLE_TICKERS],
+        })
+        for sym in self.everyone:
+            bars = [{"date": ds, "open": 104.0, "high": 106.0, "low": 103.0, "close": 105.0, "volume": 1_000_000}
+                    for ds in days]
+            data.save_prices(self.home, sym, bars)
+
+    def test_grouped_et_20_00_winter_and_summer_timestamps_stay_on_trading_day(self):
+        """Grouped 接口打盘后美东 20:00（冬令时 UTC 次日 01:00 / 夏令时 UTC 次日 00:00）时，
+        日期必须准确记为该美股交易日，且下一交易日不会被跳过。"""
+        # 1) 冬令时：12-07 的真实 Massive 时间戳为 2026-12-08T01:00:00Z（ET 12-07 20:00）
+        self._seed_until(date(2026, 12, 4))
+
+        def grouped_winter(url):
+            if "reference/splits" in url:
+                return 200, {"status": "OK", "results": []}
+            d = date.fromisoformat(url.split("/stocks/")[1][:10])
+            # 美东冬令时 20:00 = UTC 次日 01:00
+            t_ms = int(datetime(d.year, d.month, d.day, 1, 0, tzinfo=timezone.utc).timestamp() * 1000) + 86400 * 1000
+            return 200, {"status": "OK", "resultsCount": len(self.everyone), "results": [
+                {"T": sym, "o": 104.0, "h": 106.0, "l": 103.0, "c": 105.0, "v": 1234.5, "t": t_ms}
+                for sym in self.everyone
+            ]}
+
+        # 在美东 12-08 凌晨 04:00（UTC 12-08 09:00，12-08 尚未开盘）跑 update
+        now_dec8_pre = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc).timestamp()
+        r1 = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", grouped_winter)]),
+                         sleep=no_sleep, today=date(2026, 12, 8), env={"MASSIVE_API_KEY": "k"},
+                         source="massive", now=now_dec8_pre)
+        self.assertTrue(r1["ok"], r1)
+        self.assertEqual(r1["latest_date"], "2026-12-07")
+        self.assertEqual([b["date"] for b in data.load_prices(self.home, "MMM")][-2:], ["2026-12-04", "2026-12-07"])
+
+        # 次日 12-08 收盘后（UTC 12-09 02:00）再跑 update：12-08 绝不能被跳过
+        now_dec8_post = datetime(2026, 12, 9, 2, 0, tzinfo=timezone.utc).timestamp()
+        r2 = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", grouped_winter)]),
+                         sleep=no_sleep, today=date(2026, 12, 9), env={"MASSIVE_API_KEY": "k"},
+                         source="massive", now=now_dec8_post)
+        self.assertTrue(r2["ok"], r2)
+        self.assertEqual(r2["latest_date"], "2026-12-08")
+        self.assertEqual([b["date"] for b in data.load_prices(self.home, "MMM")][-3:],
+                         ["2026-12-04", "2026-12-07", "2026-12-08"])
+
+        # 2) 夏令时：2026-07-06 美东 20:00 = UTC 2026-07-07T00:00:00Z
+        with tempfile.TemporaryDirectory() as tmp2:
+            self.home = Path(tmp2)
+            self._seed_until(date(2026, 7, 3))
+
+            def grouped_summer(url):
+                if "reference/splits" in url:
+                    return 200, {"status": "OK", "results": []}
+                d = date.fromisoformat(url.split("/stocks/")[1][:10])
+                t_ms = int(datetime(d.year, d.month, d.day, 0, 0, tzinfo=timezone.utc).timestamp() * 1000) + 86400 * 1000
+                return 200, {"status": "OK", "resultsCount": len(self.everyone), "results": [
+                    {"T": sym, "o": 104.0, "h": 106.0, "l": 103.0, "c": 105.0, "v": 1234.5, "t": t_ms}
+                    for sym in self.everyone
+                ]}
+
+            now_jul7_pre = datetime(2026, 7, 7, 8, 0, tzinfo=timezone.utc).timestamp()
+            rs = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", grouped_summer)]),
+                             sleep=no_sleep, today=date(2026, 7, 7), env={"MASSIVE_API_KEY": "k"},
+                             source="massive", now=now_jul7_pre)
+            self.assertTrue(rs["ok"], rs)
+            self.assertEqual(rs["latest_date"], "2026-07-06")
+
+    def test_grouped_mismatched_date_freezes_stock_and_range_23x5_stays_on_monday(self):
+        """Grouped 返回错日时间戳时冻结该股不混入；单只整段接口 23/5 夜盘起点（周日美东 21:00 = 周一 UTC 02:00）归周一。"""
+        self._seed_until(date(2026, 12, 4))
+
+        def grouped_mismatch(url):
+            if "reference/splits" in url:
+                return 200, {"status": "OK", "results": []}
+            t_ok = int(datetime(2026, 12, 8, 1, 0, tzinfo=timezone.utc).timestamp() * 1000)
+            t_wrong = int(datetime(2026, 12, 10, 1, 0, tzinfo=timezone.utc).timestamp() * 1000)
+            return 200, {"status": "OK", "resultsCount": len(self.everyone), "results": [
+                {"T": sym, "o": 104.0, "h": 106.0, "l": 103.0, "c": 105.0, "v": 1234.5,
+                 "t": t_wrong if sym == "AOS" else t_ok}
+                for sym in self.everyone
+            ]}
+
+        now_dec8_pre = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc).timestamp()
+        r = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", grouped_mismatch)]),
+                        sleep=no_sleep, today=date(2026, 12, 8), env={"MASSIVE_API_KEY": "k"},
+                        source="massive", now=now_dec8_pre)
+        self.assertTrue(r["ok"], r)
+        self.assertIn("AOS", data.load_meta(self.home)["massive_stale"])
+        self.assertEqual(data.load_prices(self.home, "AOS")[-1]["date"], "2026-12-04")
+
+        # 单只整段接口：实测 12-04 为 UTC 05:00，12-07（23/5 夜盘）为 UTC 12-07 02:00（ET 12-06 21:00）
+        rows = [
+            {"o": 100.0, "h": 101.0, "l": 99.0, "c": 100.5, "v": 1000,
+             "t": int(datetime(2026, 12, 4, 5, 0, tzinfo=timezone.utc).timestamp() * 1000)},
+            {"o": 100.5, "h": 102.0, "l": 100.0, "c": 101.0, "v": 1200,
+             "t": int(datetime(2026, 12, 7, 2, 0, tzinfo=timezone.utc).timestamp() * 1000)},
+        ]
+        bars = data._fetch_whole_series(
+            lambda url: (200, json.dumps({"results": rows}).encode("utf-8")),
+            "AAPL", date(2026, 12, 1), date(2026, 12, 7),
+        )
+        self.assertEqual([b["date"] for b in bars], ["2026-12-04", "2026-12-07"])
+
+        # 非法 t 类型、超大整数溢出与脏成交量均被 _bad_bar 拦截，合法 v=0 与 None 放行
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": "bad"}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": True}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": float("nan")}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 10**400}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 1796691600000, "v": -1}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 1796691600000, "v": "bad"}))
+        self.assertTrue(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 1796691600000, "v": True}))
+        self.assertFalse(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 1796691600000, "v": 0}))
+        self.assertFalse(data._bad_bar({"o": 10, "h": 11, "l": 9, "c": 10, "t": 1796691600000, "v": None}))
+
+        # _fetch_whole_series 丢弃超过 end 上界的未收盘夜盘 K 线
+        rows_over = rows + [
+            {"o": 101.0, "h": 103.0, "l": 100.5, "c": 102.0, "v": 900,
+             "t": int(datetime(2026, 12, 8, 2, 0, tzinfo=timezone.utc).timestamp() * 1000)},
+        ]
+        bars_clamped = data._fetch_whole_series(
+            lambda url: (200, json.dumps({"results": rows_over}).encode("utf-8")),
+            "AAPL", date(2026, 12, 1), date(2026, 12, 7),
+        )
+        self.assertEqual([b["date"] for b in bars_clamped], ["2026-12-04", "2026-12-07"])
+
+        # 无 zoneinfo 时区库或缺少 tzdata（ZoneInfoNotFoundError）时均能精确区分冬/夏令时
+        from unittest import mock
+        import zoneinfo
+        t_win = datetime(2026, 12, 8, 1, 0, tzinfo=timezone.utc).timestamp()   # 美东冬令时 12-07 20:00
+        t_sum = datetime(2026, 7, 7, 0, 0, tzinfo=timezone.utc).timestamp()    # 美东夏令时 07-06 20:00
+        with mock.patch.dict(sys.modules, {"zoneinfo": None}):
+            self.assertEqual(data._et_date(t_win), "2026-12-07")
+            self.assertEqual(data._et_date(t_sum), "2026-07-06")
+            self.assertEqual(data._et_offset_hours(date(2026, 12, 7)), -5)
+            self.assertEqual(data._et_offset_hours(date(2026, 7, 6)), -4)
+        with mock.patch.object(zoneinfo, "ZoneInfo", side_effect=zoneinfo.ZoneInfoNotFoundError("no tzdata")):
+            self.assertEqual(data._et_date(t_win), "2026-12-07")
+            self.assertEqual(data._et_date(t_sum), "2026-07-06")
+            self.assertEqual(data._et_offset_hours(date(2026, 12, 7)), -5)
+            self.assertEqual(data._et_offset_hours(date(2026, 7, 6)), -4)
+
+    def test_mass_mismatched_or_bad_day_aborts_without_freezing_whole_market(self):
+        """复查阻塞项 1：Grouped 大面积错日或坏数据时直接中止本轮，绝不一次性把全市场冻结进 massive_stale。"""
+        # 1) recent_day 全市场错日：中止且 0 只被冻结
+        self._seed_until(date(2026, 12, 4))
+        t_wrong = int(datetime(2026, 12, 8, 10, 0, tzinfo=timezone.utc).timestamp() * 1000)  # 美东 12-08（错日）
+
+        def all_wrong(url):
+            if "reference/splits" in url:
+                return 200, {"status": "OK", "results": []}
+            return 200, {"status": "OK", "resultsCount": len(self.everyone), "results": [
+                {"T": sym, "o": 104.0, "h": 106.0, "l": 103.0, "c": 105.0, "v": 1000, "t": t_wrong}
+                for sym in self.everyone
+            ]}
+
+        now_dec8_pre = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc).timestamp()
+        r1 = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", all_wrong)]),
+                         sleep=no_sleep, today=date(2026, 12, 8), env={"MASSIVE_API_KEY": "k"},
+                         source="massive", now=now_dec8_pre)
+        self.assertFalse(r1["ok"], r1)
+        self.assertEqual(r1["reason"], "massive_error")
+        self.assertEqual(data.load_meta(self.home)["massive_stale"], [])
+        self.assertEqual(data.load_prices(self.home, "MMM")[-1]["date"], "2026-12-04")
+
+        # 2) 非 recent_day 历史日大面积错日：同样直接中止，不批量冻结
+        now_dec15 = datetime(2026, 12, 15, 22, 0, tzinfo=timezone.utc).timestamp()
+        r2 = data.update(self.home, RULES, fetch=FakeNet([wiki_route(), ("massive.com", all_wrong)]),
+                         sleep=no_sleep, today=date(2026, 12, 15), env={"MASSIVE_API_KEY": "k"},
+                         source="massive", now=now_dec15)
+        self.assertFalse(r2["ok"], r2)
+        self.assertEqual(r2["reason"], "massive_error")
+        self.assertEqual(data.load_meta(self.home)["massive_stale"], [])
+
+        # 3) 全新安装（本地无任何行情）第 1 天即遇全市场错日：立刻中止，不空转 300 天
+        with tempfile.TemporaryDirectory() as tmp_fresh:
+            calls = {"n": 0}
+
+            def fresh_wrong(url):
+                calls["n"] += 1
+                return 200, {"status": "OK", "resultsCount": len(self.everyone), "results": [
+                    {"T": sym, "o": 104.0, "h": 106.0, "l": 103.0, "c": 105.0, "v": 1000, "t": t_wrong}
+                    for sym in self.everyone
+                ]}
+
+            rf = data.update(Path(tmp_fresh), RULES, fetch=FakeNet([wiki_route(), ("massive.com", fresh_wrong)]),
+                             sleep=no_sleep, today=date(2026, 12, 8), env={"MASSIVE_API_KEY": "k"},
+                             source="massive", now=now_dec8_pre)
+            self.assertFalse(rf["ok"])
+            self.assertEqual(rf["reason"], "massive_error")
+            self.assertEqual(calls["n"], 1)
+
+
 class MassiveRetryTest(unittest.TestCase):
     """真实走查发现：补数据要连续请求近 300 次，偶尔超时一次就整体中断。临时错误要自动重试。"""
 

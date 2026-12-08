@@ -4,6 +4,7 @@
 """
 
 import json
+import math
 import os
 import random
 import re
@@ -287,14 +288,40 @@ def _utc_date(seconds: float) -> str:
 CLOSE_BUFFER_SECONDS = 15 * 60
 
 
+def _us_dst_bounds_utc(year: int) -> Tuple[datetime, datetime]:
+    """美国现行夏令时（2007 年起）的 UTC 起止边界：3 月第 2 个周日 07:00 UTC 至 11 月第 1 个周日 06:00 UTC。"""
+    mar1 = date(year, 3, 1)
+    mar_2nd_sun = 8 + (6 - mar1.weekday()) % 7
+    nov1 = date(year, 11, 1)
+    nov_1st_sun = 1 + (6 - nov1.weekday()) % 7
+    return (
+        datetime(year, 3, mar_2nd_sun, 7, 0, tzinfo=timezone.utc),
+        datetime(year, 11, nov_1st_sun, 6, 0, tzinfo=timezone.utc),
+    )
+
+
 def _et_offset_hours(day: date) -> int:
-    """美东时间相对 UTC 的小时数（夏令时 -4，冬令时 -5）；拿不到时区库时按 -5。"""
+    """美东时间相对 UTC 的小时数（夏令时 -4，冬令时 -5）；无系统时区库时按美国法定夏令时规则推算。"""
     try:
         from zoneinfo import ZoneInfo
         noon = datetime(day.year, day.month, day.day, 12, tzinfo=ZoneInfo("America/New_York"))
         return int(noon.utcoffset().total_seconds() // 3600)
     except Exception:
-        return -5
+        noon_utc = datetime(day.year, day.month, day.day, 17, 0, tzinfo=timezone.utc)
+        dst_start, dst_end = _us_dst_bounds_utc(day.year)
+        return -4 if dst_start <= noon_utc < dst_end else -5
+
+
+def _et_date(seconds: float) -> str:
+    """将 Unix 时间戳（秒）转为美东自然日（YYYY-MM-DD）；兼容无系统 tzdata 容器。"""
+    dt_utc = datetime.fromtimestamp(seconds, tz=timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return dt_utc.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    except Exception:
+        dst_start, dst_end = _us_dst_bounds_utc(dt_utc.year)
+        offset_h = -4 if dst_start <= dt_utc < dst_end else -5
+        return (dt_utc + timedelta(hours=offset_h)).date().isoformat()
 
 
 def session_closed(day_iso: str, now: float) -> bool:
@@ -477,16 +504,40 @@ def _range_years(rng: str) -> int:
 
 def _bad_bar(r: Dict[str, Any]) -> bool:
     vals = [r.get(k) for k in ("o", "h", "l", "c")]
-    if None in vals or r.get("t") is None:
+    t_val = r.get("t")
+    vol = r.get("v")
+    if None in vals or t_val is None or isinstance(t_val, bool) or not isinstance(t_val, (int, float)):
+        return True
+    if vol is not None and (isinstance(vol, bool) or not isinstance(vol, (int, float))):
         return True
     try:
-        return min(vals) <= 0
-    except TypeError:
+        if not math.isfinite(t_val):
+            return True
+        if vol is not None and (not math.isfinite(vol) or vol < 0):
+            return True
+        for v in vals:
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+                return True
+        _utc_date(t_val / 1000.0)
+        _et_date(t_val / 1000.0)
+    except (ValueError, OverflowError, OSError):
         return True
+    return False
 
 
-def _to_bar(r: Dict[str, Any]) -> Dict[str, Any]:
-    return {"date": _utc_date(r["t"] / 1000.0), "open": r["o"], "high": r["h"],
+def _grouped_bar_date(r: Dict[str, Any]) -> str:
+    """Massive 全市场按日接口（/grouped/.../{day}）返回当日收盘/盘后结束时间戳（美东 16:00 或 20:00，
+    23/5 盘后扩展后对应 UTC 次日 00:00/01:00），必须按美东日期归属美股交易日。"""
+    return _et_date(r["t"] / 1000.0)
+
+
+def _to_bar(r: Dict[str, Any], bar_date: Optional[str] = None) -> Dict[str, Any]:
+    """将 Massive 原始 K 线转为标准 bar。
+    - Grouped 按日接口显式传入经校验的 bar_date（美股交易日）；
+    - 单只整段接口（/ticker/{T}/range/1/day/...）返回交易日聚合窗口起点（旧日美东 00:00 = UTC 04:00/05:00，
+      23/5 夜盘后美东前晚 21:00 = UTC 01:00/02:00），UTC 日期稳定落在对应美股交易日当天。"""
+    d_str = bar_date if bar_date is not None else _utc_date(r["t"] / 1000.0)
+    return {"date": d_str, "open": r["o"], "high": r["h"],
             "low": r["l"], "close": r["c"], "volume": r.get("v") or 0}
 
 
@@ -524,6 +575,11 @@ def _fetch_whole_series(call, ticker: str, start: date, end: date) -> Optional[L
     if not rows or any(not isinstance(r, dict) or _bad_bar(r) for r in rows):
         return None
     bars = [_to_bar(r) for r in rows]
+    bars = [b for b in bars if b["date"] <= end.isoformat()]
+    if not bars:
+        return None
+    if any(a["date"] >= b["date"] for a, b in zip(bars, bars[1:])):
+        return None
     if any(not WHOLE_SERIES_JUMP_LOW <= b["open"] / a["close"] <= WHOLE_SERIES_JUMP_HIGH
            for a, b in zip(bars, bars[1:])):
         return None
@@ -679,8 +735,24 @@ def _update_massive(home, rules, members, key, fetch, sleep, today, now) -> Dict
             continue                                       # 休市日
         d_iso = day.isoformat()
         got = {r["T"]: r for r in results if isinstance(r, dict) and r.get("T") in store}
+        valid_got = {s: r for s, r in got.items() if not _bad_bar(r) and _grouped_bar_date(r) == d_iso}
         expected = [s for s in wanted if s not in stale and store[s] and store[s][-1]["date"] < d_iso]
-        if expected and recent_day and sum(1 for s in expected if s in got) < MIN_DAY_COVERAGE * len(expected):
+        # 大面积错日或坏数据熔断（覆盖所有日期，防止绕过覆盖率检查一次性把全市场冻结进 massive_stale）
+        if expected:
+            bad_returned = sum(1 for s in expected if s in got and s not in valid_got)
+            if bad_returned > (1.0 - MIN_DAY_COVERAGE) * len(expected):
+                return finish(
+                    "Massive 在 {} 返回的大批数据日期与请求交易日不一致或存在损坏（{}/{} 只异常），本轮先停、不冻结股票".format(
+                        d_iso, bad_returned, len(expected)),
+                    fetched, days,
+                )
+        elif len(got) >= 5 and len(valid_got) < MIN_DAY_COVERAGE * len(got):
+            return finish(
+                "Massive 在 {} 返回的大批数据日期与请求交易日不一致或存在损坏（{}/{} 只异常），本轮先停".format(
+                    d_iso, len(got) - len(valid_got), len(got)),
+                fetched, days,
+            )
+        if expected and recent_day and sum(1 for s in expected if s in valid_got) < MIN_DAY_COVERAGE * len(expected):
             notes.append("{} 的数据还没出全（只返回了应有股票的一部分），这次先停，下次运行再补".format(d_iso))
             return finish(None, fetched, days, pending=d_iso)
         fetched += 1
@@ -693,11 +765,16 @@ def _update_massive(home, rules, members, key, fetch, sleep, today, now) -> Dict
                 if series:                                 # 有旧数据却缺了这天：再往后接会留下缺口
                     freeze(sym, "在 {} {}".format(d_iso, "备用来源没有它的数据" if r is None else "的数据有问题"))
                 continue
+            g_date = _grouped_bar_date(r)
+            if g_date != d_iso:
+                if series:
+                    freeze(sym, "在 {} 返回的数据日期为 {}，与请求交易日不一致".format(d_iso, g_date))
+                continue
             if series and _suspect(series[-1]["close"], r["o"]):
                 freeze(sym, "在 {} 开盘价是前一天收盘的 {:.2f} 倍（可能是拆股记录还没出来、代码换手，或真实暴涨暴跌）".format(
                     d_iso, r["o"] / series[-1]["close"]))
                 continue
-            series.append(_to_bar(r))
+            series.append(_to_bar(r, bar_date=d_iso))
             changed.add(sym)
         if (i + 1) % MASSIVE_CHECKPOINT_DAYS == 0:
             checkpoint()

@@ -6,7 +6,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Stdlib%20Only)-2EA44F?style=flat-square)](#四3-步极速上手)
-[![Tests](https://img.shields.io/badge/Tests-244%20Offline%20Passing-2EA44F?style=flat-square)](#七质量保障与安全红线)
+[![Tests](https://img.shields.io/badge/Tests-247%20Offline%20Passing-2EA44F?style=flat-square)](#七质量保障与安全红线)
 [![Market](https://img.shields.io/badge/Market-S%26P%20500%20Post--Close-0A66C2?style=flat-square)](#一它解决什么问题)
 [![Agent Skill](https://img.shields.io/badge/Format-SKILL.md%20Standard-7C3AED?style=flat-square)](skills/stock-hunter/SKILL.md)
 [![License](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](LICENSE)
@@ -190,7 +190,7 @@ Hstack/
       ├─ scripts/
       │  ├─ hunter.py                         # 统一 CLI 入口（默认关闭字节码缓存）
       │  └─ hunterlib/                        # 引擎、行情拉取、扫描、财报、体检、台账、战绩、回测
-      └─ tests/                               # 244 项纯离线单元测试与集成测试套件
+      └─ tests/                               # 247 项纯离线单元测试与集成测试套件
 ```
 
 ---
@@ -199,7 +199,7 @@ Hstack/
 
 ### 运行离线自测套件
 
-全部 244 项测试使用构造数据与模拟网络回应，不联网、不写入缓存目录，数秒完成：
+全部 247 项测试使用构造数据与模拟网络回应，不联网、不写入缓存目录，数秒完成：
 
 ```bash
 python3 -B -m unittest discover -s skills/stock-hunter/tests

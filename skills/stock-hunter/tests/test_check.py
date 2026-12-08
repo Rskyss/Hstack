@@ -346,6 +346,19 @@ class CheckReviewFixesTest(unittest.TestCase):
         self.assertFalse(ck_anom["ok"])
         self.assertEqual(ck_anom["reason"], "data_anomaly")
 
+        # 复查阻塞项 2：Massive 单只整段返回重复或乱序日期时，同样拦截为 data_anomaly
+        dup_rows = [{"t": 1767225600000 + i * 86400000, "o": 100.0, "h": 101.0, "l": 99.0, "c": 100.0, "v": 3_000_000}
+                    for i in range(65)]
+        dup_rows[30]["t"] = dup_rows[29]["t"]  # 制造重复日期
+        net_dup = FakeNet([
+            ("finance.yahoo.com", (429, b"")),
+            ("api.massive.com/v2/aggs/ticker/DUPDAY", (200, {"status": "OK", "results": dup_rows})),
+        ])
+        ck_dup = checker.run_check(self.home, "DUPDAY", RULES, fetch=net_dup, sleep=no_sleep,
+                                   env={"MASSIVE_API_KEY": "mk"}, enrich_enabled=False, now=1775001600.0)
+        self.assertFalse(ck_dup["ok"])
+        self.assertEqual(ck_dup["reason"], "data_anomaly")
+
     def test_outside_hyphen_ticker_mapped_to_dot_for_massive_and_403_falls_back_prev_day(self):
         """标普外 BRK-A 在 Massive 回退优先查 BRK.A；当日收盘后 403 退回上一交易日重试。"""
         rows = [{"t": 1767225600000 + i * 86400000, "o": 100.0, "h": 101.0, "l": 99.0, "c": 100.0, "v": 3_000_000}
